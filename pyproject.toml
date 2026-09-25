@@ -1,6 +1,6 @@
 [project]
 name = "bifabrik"
-version = "0.15.7"
+version = "0.15.8"
 description = "Microsoft Fabric ETL toolbox"
 authors = [{name = "Radovan Jankovič", email =  "jankovic.rj@gmail.com"}]
 license = "MIT"
@@ -19,6 +19,9 @@ Changelog = "https://github.com/rjankovic/bifabrik/blob/main/CHANGELOG.md"
 
 [tool.poetry.dependencies]
 python = "^3.10"
+pandas = ">=2.0"
+semantic-link = ">=0.7.7"
+unidecode = ">=1.4.0"
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]
