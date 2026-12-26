@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.15.2 (2026-12-26)
+ - Handling logging issues without failing the pipeline
+
 ## v0.15.2 (2025-09-22)
  - Removed dependency on sempy so that bifabrik can be used in notebooks run by service principals
 

@@ -69,6 +69,28 @@ __errorLogHandler = None
 __logHandler = None
 __missingConfigWarningIssued = False
 
+def __openLogFile(path: str, level: int):
+    """Creates a file handler, or returns None if the file cannot be opened.
+    The lakehouse mount can fail intermittently (e.g. [Errno 5] Input/output error) and that must not crash data loads.
+    """
+    try:
+        handler = logging.FileHandler(path, mode='a')
+    except OSError as e:
+        print(f'bifabrik warning: cannot open the log file, continuing without it: {e}')
+        return None
+    handler.setLevel(level)
+    handler.setFormatter(logging.Formatter('%(asctime)s\t%(levelname)s\t%(message)s'))
+    return handler
+
+def __closeLogFile(handler):
+    """Closes a file handler; closing flushes to the lakehouse mount, so it can fail as well"""
+    if handler is None:
+        return
+    try:
+        handler.close()
+    except OSError as e:
+        print(f'bifabrik warning: cannot close the log file: {e}')
+
 # called by bifabrik when starting a pipeline
 def configureLogger(cfg: LogConfiguration) -> logging.Logger:
     """Initializes logging based on configuration"""
@@ -94,6 +116,11 @@ def configureLogger(cfg: LogConfiguration) -> logging.Logger:
 
     for handler in __logger.handlers[:]:
         __logger.removeHandler(handler)
+    # only close the handlers created here, not the ones users may have added to the logger
+    __closeLogFile(__logHandler)
+    __closeLogFile(__errorLogHandler)
+    __logHandler = None
+    __errorLogHandler = None
     __logger.propagate = False
 
     if cfg.loggingEnabled == False:
@@ -111,18 +138,15 @@ def configureLogger(cfg: LogConfiguration) -> logging.Logger:
     logPath = fsu.normalizeFileApiPath(cfg.logPath)
     errorLogPath = fsu.normalizeFileApiPath(cfg.errorLogPath)
 
-    __logHandler = logging.FileHandler(logPath, mode='a')
-    __errorLogHandler = logging.FileHandler(errorLogPath, mode='a')
-    
-    __logHandler.setLevel(logging.DEBUG)
-    __errorLogHandler.setLevel(logging.ERROR)
+    __logHandler = __openLogFile(logPath, logging.DEBUG)
+    __errorLogHandler = __openLogFile(errorLogPath, logging.ERROR)
 
-    log_format = logging.Formatter('%(asctime)s\t%(levelname)s\t%(message)s')
-    __errorLogHandler.setFormatter(log_format)
-    __logHandler.setFormatter(log_format)
-
-    __logger.addHandler(__logHandler)
-    __logger.addHandler(__errorLogHandler)
+    for handler in (__logHandler, __errorLogHandler):
+        if handler is None:
+            # try again when the next pipeline starts
+            cfg.modified = True
+        else:
+            __logger.addHandler(handler)
     return __logger
 
 
